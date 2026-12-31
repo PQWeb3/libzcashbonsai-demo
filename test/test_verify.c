@@ -27,14 +27,14 @@
 #include <stdio.h>
 #include <time.h>
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(__MINGW32__) && !defined(__MINGW64__)
 #include <windows.h>
 
 #ifndef HAVE_STRUCT_TIMESPEC
 #define HAVE_STRUCT_TIMESPEC
 struct timespec {
-    time_t tv_sec;
-    long   tv_nsec;
+  time_t tv_sec;
+  long tv_nsec;
 };
 #endif
 
@@ -42,16 +42,22 @@ struct timespec {
 #define CLOCK_MONOTONIC 0
 #endif
 
-static int my_clock_gettime(int clk_id, struct timespec *ts)
-{
-    (void)clk_id;
-    LARGE_INTEGER freq, counter;
-    QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&counter);
-    long long ns = (long long)counter.QuadPart * 1000000000LL / (long long)freq.QuadPart;
-    ts->tv_sec = (time_t)(ns / 1000000000LL);
-    ts->tv_nsec = (long)(ns % 1000000000LL);
-    return 0;
+static int my_clock_gettime(int clk_id, struct timespec *ts) {
+  (void)clk_id;
+  LARGE_INTEGER freq;
+  LARGE_INTEGER counter;
+
+  if (!ts)
+    return -1;
+
+  QueryPerformanceFrequency(&freq);
+  QueryPerformanceCounter(&counter);
+
+  long long ns = (long long)counter.QuadPart * 1000000000LL / (long long)freq.QuadPart;
+  ts->tv_sec = (time_t)(ns / 1000000000LL);
+  ts->tv_nsec = (long)(ns % 1000000000LL);
+
+  return 0;
 }
 
 #define clock_gettime my_clock_gettime
