@@ -1,0 +1,25 @@
+name: Multi-platform KAT test (macOS)
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  kat-macos:
+    name: KAT test (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Debug environment (macOS)
+        run: |
+          echo "Runner OS: $RUNNER_OS"
+          echo "Architecture: $(uname -m)"
+          echo "Clang version: $(clang --version)"
+
+      - name: Test with Clang
+        run: |
+          clang -std=c99 -O3 -march=native -mtune=native -Wall -Wextra \
+             test/test_verify.c src/zpq_verify.c src/blake2/blake2b.c src/blake2/blake2s.c \
+             -o test_verify
+          ./test_verify

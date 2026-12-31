@@ -1,0 +1,74 @@
+/* SPDX-License-Identifier: Apache-2.0
+ * Copyright 2026 PQWeb3
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *        http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+/* test_verify.c - KAT regression driver for zpq_verify().
+ * Prints one line:
+ *     test_libzcashbonsai_verify  ok|fail  (avg X.XXXXXX s)
+ * On failure, prints a diagnostic line for each failing vector.
+ * Exit code: 0 if all vectors match expectation, 1 otherwise. */
+
+#define _POSIX_C_SOURCE 199309L
+
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <time.h>
+
+#include "../src/zpq_params.h"
+#include "../src/zpq_verify.h"
+#include "test_verify.h"
+
+static double now_seconds(void) {
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return (double)ts.tv_sec + (double)ts.tv_nsec * 1e-9;
+}
+
+static int test_libzcashbonsai_verify(void) {
+  size_t i;
+  size_t fail = 0;
+  double sum = 0.0;
+
+  for (i = 0; i < ZPQ_KAT_VERIFY_COUNT; i++) {
+    const zpq_kat_verify_t *v = &ZPQ_KAT_VERIFY[i];
+    bool ok, expected;
+    double t0, t1;
+
+    expected = (v->valid != 0);
+    t0 = now_seconds();
+    ok = zpq_verify(v->public_key, v->public_key_len, v->message, v->message_len, v->context, v->context_len,
+                    v->signature, v->signature_len);
+    t1 = now_seconds();
+
+    sum += (t1 - t0);
+    if (ok != expected) {
+      printf("  [%zu] FAIL: expected=%s got=%s\n", i, expected ? "valid" : "invalid", ok ? "valid" : "invalid");
+      fail++;
+    }
+  }
+
+  if (ZPQ_KAT_VERIFY_COUNT == 0) {
+    printf("test_libzcashbonsai_verify...  fail  (no vectors)\n");
+    return 1;
+  }
+
+  printf("test_libzcashbonsai_verify...  %s  (avg %.6f s)\n", (fail == 0) ? "ok" : "fail",
+         sum / (double)ZPQ_KAT_VERIFY_COUNT);
+
+  return (fail == 0) ? 0 : 1;
+}
+
+int main(void) { return test_libzcashbonsai_verify(); }

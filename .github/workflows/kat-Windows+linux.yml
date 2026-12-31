@@ -1,0 +1,82 @@
+name: Multi-platform KAT test (Linux & Windows)
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  kat-linux:
+    name: KAT test (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Debug environment (Linux)
+        run: |
+          echo "Runner OS: $RUNNER_OS"
+          echo "Architecture: $(uname -m)"
+          echo "GCC version: $(gcc --version | head -n 1)"
+          echo "Clang version: $(clang --version | head -n 1)"
+          echo "Kernel: $(uname -r)"
+
+      - name: Test with GCC
+        run: |
+          gcc -std=c99 -O3 -march=native -mtune=native -Wall -Wextra \
+             test/test_verify.c src/zpq_verify.c src/blake2/blake2b.c src/blake2/blake2s.c \
+             -o test_verify-gcc
+          ./test_verify-gcc
+
+      - name: Test with Clang
+        run: |
+          clang -std=c99 -O3 -march=native -mtune=native -Wall -Wextra \
+             test/test_verify.c src/zpq_verify.c src/blake2/blake2b.c src/blake2/blake2s.c \
+             -o test_verify-clang
+          ./test_verify-clang
+
+  kat-windows:
+    name: KAT test (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Debug environment (Windows)
+        shell: pwsh
+        run: |
+          Write-Host "Runner OS: $Env:RUNNER_OS"
+          Write-Host "Architecture: $Env:PROCESSOR_ARCHITECTURE"
+          Write-Host "OS Version: $((Get-CimInstance Win32_OperatingSystem).Version)"
+
+
+      - name: Setup MinGW-w64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: mingw-w64-x86_64-gcc
+
+      - name: Test with GCC (MinGW)
+        shell: msys2 {0}
+        run: |
+          gcc -std=c99 -O3 -march=native -mtune=native -Wall -Wextra \
+             test/test_verify.c src/zpq_verify.c src/blake2/blake2b.c src/blake2/blake2s.c \
+             -o test_verify-gcc.exe
+          ./test_verify-gcc.exe
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Test with MSVC
+        shell: cmd
+        run: |
+          cl /W3 /O2 /std:c11 test\test_verify.c src\zpq_verify.c src\blake2\blake2b.c src\blake2\blake2s.c /Fe:test_verify-msvc.exe
+          if errorlevel 1 exit /b 1
+          .\test_verify-msvc.exe
+          if errorlevel 1 exit /b 1
+
+      - name: Test with Clang
+        shell: cmd
+        run: |
+          clang -std=c99 -O3 -march=native -mtune=native -Wall -Wextra test\test_verify.c src\zpq_verify.c src\blake2\blake2b.c src\blake2\blake2s.c -o test_verify-clang.exe
+          if errorlevel 1 exit /b 1
+          .\test_verify-clang.exe
+          if errorlevel 1 exit /b 1
